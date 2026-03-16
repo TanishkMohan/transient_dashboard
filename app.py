@@ -109,7 +109,7 @@ if st.button("Initialize Automated Pipeline", type="primary"):
             st.error(str(e))
             st.stop()
             
-    # 5B. LLM Parsing
+# 5B. LLM Parsing
     with st.spinner("🧠 Gemini LLM extracting observation tables and physics parameters..."):
         try:
             extracted_json_str = cached_llm_parse(raw_gcn_text)
@@ -117,10 +117,40 @@ if st.button("Initialize Automated Pipeline", type="primary"):
             z_val = extracted_data.get("redshift")
             ep_val = extracted_data.get("ep_obs_kev")
             fluence_val = extracted_data.get("fluence_erg_cm2")
+            
+            # Grab the raw list of observations
+            raw_obs_list = extracted_data.get("observations", [])
+            
         except Exception as e:
             st.error(f"LLM Parsing Failed. The GCN text might be too complex or token limit reached. Error: {e}")
             st.stop()
-            
+
+    # --- NEW: The Data Verification Table ---
+    st.markdown("---")
+    st.subheader("🕵️ Data Verification Table")
+    st.info("Cross-check the extracted values. If a magnitude or time looks wrong, check the GCN Number to find the source text.")
+    
+    if raw_obs_list:
+        # Convert the raw JSON list directly into a Pandas DataFrame
+        df_raw = pd.DataFrame(raw_obs_list)
+        
+        # Reorder columns so the most critical tracking info is on the left
+        expected_cols = ['gcn_number', 'time_string', 'time_format', 'filter_band', 'magnitude', 'error', 'is_upper_limit']
+        # Only select columns that actually exist to prevent crashes
+        display_cols = [c for c in expected_cols if c in df_raw.columns]
+        df_raw = df_raw[display_cols]
+        
+        # Display as a clean, interactive Streamlit dataframe
+        st.dataframe(df_raw, use_container_width=True, hide_index=True)
+    else:
+        st.warning("No optical, IR, or X-ray observations were extracted from this batch of GCNs.")
+
+    st.markdown("---")
+    
+    # Layout: Top Row for Stats and Image
+    col1, col2, col3 = st.columns([1, 1, 1])
+    # ... (The rest of your code continues normally from here)
+
     # Layout: Top Row for Stats and Image
     # ... (The rest of your app.py code starting from col1, col2, col3 = st.columns([1, 1, 1]) remains exactly the same!)
         
