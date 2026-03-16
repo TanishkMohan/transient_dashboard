@@ -5,7 +5,7 @@ from typing import List, Optional
 
 # Set your API key as an environment variable, or paste it directly here for testing
 # genai.configure(api_key="YOUR_API_KEY_HERE")
-genai.configure(api_key=os.environ.get("GEMINI_API_KEY"))
+genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
 
 # 1. Define the rigorous data structure using Pydantic
 class Observation(BaseModel):
