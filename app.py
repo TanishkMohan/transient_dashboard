@@ -87,10 +87,6 @@ lon_input = st.sidebar.number_input("Longitude (deg)", value=72.9133, format="%.
 elev_input = st.sidebar.number_input("Elevation (m)", value=50.0)
 utc_offset = st.sidebar.number_input("UTC Offset (hours)", value=5.5)
 
-st.sidebar.markdown("---")
-st.sidebar.title("Expected Magnitude Predictor")
-future_time_days = st.sidebar.slider("Predict Mag at T+ (Days)", 0.1, 30.0, 1.0)
-
 # --- 4. Main Interface ---
 st.title(f"☄️ Transient Analysis Dashboard: {target_name}")
 
