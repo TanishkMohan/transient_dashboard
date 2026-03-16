@@ -9,21 +9,22 @@ from typing import List, Optional
 genai.configure(api_key=st.secrets["GEMINI_API_KEY"])
 
 # 1. Define the rigorous data structure using Pydantic
+# 1. Define the rigorous data structure using Pydantic
 class Observation(BaseModel):
-    time_string: str = Field(description="The exact time string as written in the text (e.g., 'T+45s', '59867.234')")
-    time_format: str = Field(description="The format of the time (e.g., 'MJD', 'JD', 'UTC', 'seconds_from_T0', 'hours_from_trigger')")
-    filter_band: str = Field(description="The optical/IR filter used. Standardize r, R, r' to 'R'.")
-    magnitude: float = Field(description="The measured magnitude or upper limit.")
-    error: Optional[float] = Field(description="The error on the magnitude, if provided. Null if not provided or if upper limit.")
-    is_upper_limit: bool = Field(description="True if this is an upper limit (e.g., indicated by '>', 'limit', or no error given in that context).")
+    gcn_number: str = Field(description="The ID number of the GCN circular this data came from (e.g., '32632').")
+    time_string: str = Field(description="CRITICAL: The EXACT time string written in the text. Do NOT do any math. If text says '14:15:00 UT', extract '14:15:00'. If 'MJD 59867', extract '59867'.")
+    time_format: str = Field(description="The format of the time provided (e.g., 'MJD', 'JD', 'UTC', 'seconds_from_T0', 'hours_from_trigger', 'days_from_trigger').")
+    filter_band: str = Field(description="The specific optical, IR, or X-ray filter used (e.g., 'r', 'R', 'z', 'X-ray').")
+    magnitude: float = Field(description="The exact numerical magnitude or flux reported.")
+    error: Optional[float] = Field(description="The error on the magnitude. If this is an upper limit, leave as null.")
+    is_upper_limit: bool = Field(description="True ONLY if the text explicitly states it is an upper limit (e.g., using '>', 'limit', or 'un-detected').")
 
 class GCNData(BaseModel):
-    t0_trigger: Optional[str] = Field(description="The trigger time (T0) of the burst.")
-    redshift: Optional[float] = Field(description="The spectroscopic or photometric redshift (z), if reported.")
+    gcn_number: str = Field(description="The ID number of the GCN circular.")
+    redshift: Optional[float] = Field(description="The spectroscopic or photometric redshift (z), if explicitly reported.")
     ep_obs_kev: Optional[float] = Field(description="The observed peak energy (Ep) in keV, typically from Fermi GBM or Swift BAT.")
-    fluence_erg_cm2: Optional[float] = Field(description="The burst fluence in erg/cm^2.")
-    xray_flux_summary: Optional[str] = Field(description="A brief text summary of the X-ray flux reported (e.g., '1.2e-9 erg/cm2/s at T+11 hrs').")
-    observations: List[Observation]
+    fluence_erg_cm2: Optional[float] = Field(description="The burst fluence in erg/cm^2. Do NOT calculate this, only extract if explicitly stated.")
+    observations: List[Observation] = Field(description="A list of all individual photometric data points. If no optical/IR/X-ray data points are explicitly listed, return an empty list [].")
 
 # 2. Initialize the model
 # We use gemini-2.5-pro for complex reasoning and accurate text extraction
@@ -34,7 +35,7 @@ def parse_gcn_circular(gcn_text: str) -> str:
     Passes the GCN text to the LLM and forces it to return data matching the GCNData schema.
     """
     prompt = f"""
-    You are an expert astrophysicist parsing a GCN circular. 
+    You are an highly rigrous student who can not afford to do mistake and is parsing a GCN circular. 
     Extract all photometric observations from the following text. 
     Be extremely rigorous. If a value is an upper limit, mark it accordingly.
     
