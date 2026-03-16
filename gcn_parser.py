@@ -17,7 +17,11 @@ class Observation(BaseModel):
     is_upper_limit: bool = Field(description="True if this is an upper limit (e.g., indicated by '>', 'limit', or no error given in that context).")
 
 class GCNData(BaseModel):
-    t0_trigger: Optional[str] = Field(description="The trigger time (T0) of the burst, if mentioned. Often in UTC or MJD.")
+    t0_trigger: Optional[str] = Field(description="The trigger time (T0) of the burst.")
+    redshift: Optional[float] = Field(description="The spectroscopic or photometric redshift (z), if reported.")
+    ep_obs_kev: Optional[float] = Field(description="The observed peak energy (Ep) in keV, typically from Fermi GBM or Swift BAT.")
+    fluence_erg_cm2: Optional[float] = Field(description="The burst fluence in erg/cm^2.")
+    xray_flux_summary: Optional[str] = Field(description="A brief text summary of the X-ray flux reported (e.g., '1.2e-9 erg/cm2/s at T+11 hrs').")
     observations: List[Observation]
 
 # 2. Initialize the model
