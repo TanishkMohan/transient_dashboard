@@ -2,28 +2,45 @@ import pandas as pd
 from astropy.time import Time
 import astropy.units as u
 import json
-
-# --- IN time_processor.py ---
+import re
 
 def normalize_lightcurve_data(t0_string: str, observations_json: str) -> pd.DataFrame:
-    # ... [Keep your T0 parsing the same] ...
+    """
+    Takes the JSON output from the Gemini LLM, parses the times using Astropy,
+    and returns a clean Pandas DataFrame with a unified T-T0 (days) column.
+    """
+    # 1. Parse the T0 trigger time
+    try:
+        if 'T' in t0_string or '-' in t0_string:
+            t0 = Time(t0_string, format='isot', scale='utc')
+        else:
+            # Fallback if T0 is given as MJD
+            t0 = Time(float(t0_string), format='mjd', scale='utc')
+    except Exception as e:
+        raise ValueError(f"Could not parse T0 string '{t0_string}': {e}")
+
+    # 2. Load the JSON data from the LLM
+    # THIS is the line that was missing and causing the crash!
+    obs_data = json.loads(observations_json)
     
     clean_data = []
+
+    # 3. Process each observation
     for obs in obs_data:
         time_str = str(obs['time_string']).strip()
         fmt = str(obs['time_format']).lower()
         delta_t_days = None
 
         try:
-            # 1. Handle Relative Times (Already T - T0)
-            if 'day' in fmt:  # Catches 'days', 'days_from_trigger', etc.
-                delta_t_days = float(re.sub(r'[^\d.]', '', time_str)) # Strips letters
+            # Handle relative times (already given as T-T0)
+            if 'day' in fmt:
+                delta_t_days = float(re.sub(r'[^\d.]', '', time_str))
             elif 'hour' in fmt or 'hr' in fmt:
                 delta_t_days = float(re.sub(r'[^\d.]', '', time_str)) / 24.0
             elif 'second' in fmt or 'sec' in fmt:
                 delta_t_days = float(re.sub(r'[^\d.]', '', time_str)) / 86400.0
             
-            # 2. Handle Absolute Times
+            # Handle absolute times
             elif 'mjd' in fmt:
                 obs_time = Time(float(time_str), format='mjd', scale='utc')
                 delta_t_days = (obs_time - t0).jd
@@ -36,11 +53,13 @@ def normalize_lightcurve_data(t0_string: str, observations_json: str) -> pd.Data
                 obs_time = Time(clean_time_str, format='isot', scale='utc')
                 delta_t_days = (obs_time - t0).jd
             else:
+                print(f"Warning: Unknown time format '{fmt}'. Skipping.")
                 continue
-
+                
             # Standardize Filter Names (Strip prime symbols for grouping, upper case)
             raw_filter = str(obs['filter_band']).upper().replace("'", "")
             
+            # Append cleaned row
             clean_data.append({
                 'gcn_number': obs.get('gcn_number', 'Unknown'),
                 'delta_t_days': delta_t_days,
@@ -54,25 +73,11 @@ def normalize_lightcurve_data(t0_string: str, observations_json: str) -> pd.Data
             print(f"Time parsing failed for {time_str} ({fmt}): {e}")
             continue
 
+    # 4. Convert to a Pandas DataFrame
     df = pd.DataFrame(clean_data)
+    
+    # Sort chronologically
     if not df.empty:
         df = df.sort_values(by='delta_t_days').reset_index(drop=True)
+    
     return df
-
-# --- Testing the script ---
-if __name__ == "__main__":
-    # Mock T0 from a Swift/SVOM trigger
-    t0_mock = "2022-10-09T13:16:59.000"
-    
-    # Mock JSON output that we would have received from our LLM parser in Step 1
-    llm_output = """
-    [
-        {"time_string": "1.2", "time_format": "hours", "filter_band": "R", "magnitude": 18.5, "error": 0.1, "is_upper_limit": false},
-        {"time_string": "59861.65", "time_format": "mjd", "filter_band": "R", "magnitude": 18.7, "error": 0.15, "is_upper_limit": false},
-        {"time_string": "T+7200s", "time_format": "seconds", "filter_band": "X-Ray", "magnitude": 20.1, "error": null, "is_upper_limit": true}
-    ]
-    """
-    
-    processed_df = normalize_lightcurve_data(t0_mock, llm_output)
-    print("Standardized DataFrame (Ready for Plotly/SciPy):")
-    print(processed_df)
