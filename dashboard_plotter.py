@@ -95,13 +95,24 @@ def plot_interactive_lightcurve(df: pd.DataFrame, fit_results: dict):
 
     # 3. Format the Layout (Log X, Reversed Linear Y)
     fig.update_layout(
-            title="<b>Optical / NIR / UV Lightcurve</b>",
-            xaxis=dict(title="Time since trigger (Days)", type="log", gridcolor='#E0E0E0', exponentformat='power'),
-            yaxis=dict(title="Apparent Magnitude", autorange="reversed", gridcolor='#E0E0E0'),
+            title=dict(text="<b>Optical / NIR / UV Lightcurve</b>", font=dict(color="black")),
+            xaxis=dict(
+                title="Time since trigger (Days)", type="log", 
+                gridcolor='#E0E0E0', exponentformat='power', 
+                color="black" # Forces axis line, ticks, and label to black
+            ),
+            yaxis=dict(
+                title="Apparent Magnitude", autorange="reversed", 
+                gridcolor='#E0E0E0', color="black"
+            ),
             plot_bgcolor='white',
+            paper_bgcolor='white', # Forces the space around the plot to be white
             hovermode="closest",
-            # Force a clear, opaque legend box in the top right
-            legend=dict(x=0.99, y=0.99, xanchor='right', yanchor='top', bgcolor='rgba(255,255,255,0.9)', bordercolor='black', borderwidth=1),
+            legend=dict(
+                x=0.99, y=0.99, xanchor='right', yanchor='top', 
+                bgcolor='rgba(255,255,255,0.95)', bordercolor='black', borderwidth=1,
+                font=dict(color="black") # Forces the legend text to black
+            ),
             margin=dict(l=60, r=40, t=60, b=60)
         )
     return fig
