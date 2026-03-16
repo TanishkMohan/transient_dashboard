@@ -27,7 +27,7 @@ class GCNData(BaseModel):
 
 # 2. Initialize the model
 # We use gemini-2.5-pro for complex reasoning and accurate text extraction
-model = genai.GenerativeModel("gemini-2.5-pro")
+model = genai.GenerativeModel("gemini-2.5-flash")
 
 def parse_gcn_circular(gcn_text: str) -> str:
     """
