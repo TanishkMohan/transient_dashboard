@@ -73,18 +73,20 @@ ra_decimal_str, dec_decimal_str = parse_universal_coords(ra_input, dec_input)
 
 st.sidebar.markdown("---")
 st.sidebar.title("Observer Location")
-lat_input = st.sidebar.number_input("Latitude (Decimal Degrees)", value=19.1334, format="%.4f")
-lon_input = st.sidebar.number_input("Longitude (Decimal Degrees)", value=72.9133, format="%.4f")
-elev_input = st.sidebar.number_input("Elevation (Meters)", value=50.0)
+lat_input = st.sidebar.number_input("Latitude (Decimal Degrees)", value=32.75, format="%.4f")
+lon_input = st.sidebar.number_input("Longitude (Decimal Degrees)", value=79.3, format="%.4f")
+elev_input = st.sidebar.number_input("Elevation (Meters)", value=4500.0)
 utc_offset = st.sidebar.number_input("UTC Offset (Hours)", value=5.5)
+
+obs_date = st.sidebar.date_input("Observation Date", "today")
 
 st.sidebar.markdown("---")
 st.sidebar.title("Expected Magnitude Predictor")
 future_time_days = st.sidebar.slider("Predict Mag at T+ (Days)", 0.1, 30.0, 1.0)
 # Defaulting to Mumbai coordinates for the lab baseline
-lat_input = st.sidebar.number_input("Latitude (deg)", value=19.1334, format="%.4f")
-lon_input = st.sidebar.number_input("Longitude (deg)", value=72.9133, format="%.4f")
-elev_input = st.sidebar.number_input("Elevation (m)", value=50.0)
+lat_input = st.sidebar.number_input("Latitude (deg)", value=32.75, format="%.4f")
+lon_input = st.sidebar.number_input("Longitude (deg)", value=79.3, format="%.4f")
+elev_input = st.sidebar.number_input("Elevation (m)", value=4500.0)
 utc_offset = st.sidebar.number_input("UTC Offset (hours)", value=5.5)
 
 # --- 4. Main Interface ---
@@ -224,7 +226,7 @@ if st.button("Initialize Automated Pipeline", type="primary"):
     with col4:
         st.subheader("Target Visibility")
         try:
-            vis_fig = calculate_visibility_plot(ra_decimal_str, dec_decimal_str, lat_input, lon_input, elev_input, utc_offset, t0_input)
+            vis_fig = calculate_visibility_plot(ra_decimal_str, dec_decimal_str, obs_date, lat_input, lon_input, elev_input, utc_offset)
             st.plotly_chart(vis_fig, use_container_width=True)
         except Exception as e:
             st.error(f"Visibility plotting failed: Check Coordinate formats. {e}")
