@@ -226,7 +226,15 @@ if st.button("Initialize Automated Pipeline", type="primary"):
     with col4:
         st.subheader("Target Visibility")
         try:
-            vis_fig = calculate_visibility_plot(ra_decimal_str, dec_decimal_str, obs_date, lat_input, lon_input, elev_input, utc_offset)
+            vis_fig = calculate_visibility_plot(
+                ra_str=ra_decimal_str, 
+                dec_str=dec_decimal_str, 
+                target_date=obs_date, 
+                lat=lat_input, 
+                lon=lon_input, 
+                elevation=elev_input, 
+                utc_offset_hours=utc_offset
+            )
             st.plotly_chart(vis_fig, use_container_width=True)
         except Exception as e:
             st.error(f"Visibility plotting failed: Check Coordinate formats. {e}")
