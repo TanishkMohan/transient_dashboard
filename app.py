@@ -2,6 +2,8 @@ import streamlit as st
 import pandas as pd
 import json
 from gcn_fetcher import fetch_gcns_by_target
+from astropy.coordinates import SkyCoord
+import astropy.units as u
 
 # Import our custom modules (ensure these files are in the same directory)
 from gcn_parser import parse_gcn_circular
@@ -39,15 +41,46 @@ def cached_llm_parse(gcn_text):
 def cached_image_fetch(ra, dec):
     return get_panstarrs_image_url(ra, dec)
 
+# --- Universal Coordinate Parser ---
+def parse_universal_coords(ra_str, dec_str):
+    """Attempts to parse almost any RA/Dec format into decimal degrees."""
+    try:
+        # Try standard format: RA in hours (HH:MM:SS), Dec in degrees (DD:MM:SS)
+        coord = SkyCoord(ra_str, dec_str, unit=(u.hourangle, u.deg))
+    except ValueError:
+        try:
+            # Fallback: Assume the user typed raw decimal degrees for both
+            coord = SkyCoord(ra_str, dec_str, unit=(u.deg, u.deg))
+        except ValueError:
+            st.error("❌ Coordinate format not recognized. Try 'HH:MM:SS' or decimal degrees.")
+            st.stop()
+    return str(coord.ra.degree), str(coord.dec.degree)
+
 # --- 3. Sidebar: Mission Parameters ---
 st.sidebar.title("Target Parameters")
 target_name = st.sidebar.text_input("Target Name", value="GRB 221009A")
-ra_input = st.sidebar.text_input("RA (J2000)", value="19h 13m 03.48s")
-dec_input = st.sidebar.text_input("Dec (J2000)", value="+19d 46m 24.6s")
+max_gcn_fetch = st.sidebar.slider("Max Circulars to Parse", min_value=5, max_value=250, value=20, step=5)
+
+st.sidebar.markdown("---")
+st.sidebar.markdown("### Coordinates")
+# Added help tooltips and cleaner labels
+ra_input = st.sidebar.text_input("RA", value="19h 13m 03.48s", help="Accepts HH:MM:SS, HHhMMmSSs, or Decimal Degrees")
+dec_input = st.sidebar.text_input("Dec", value="+19d 46m 24.6s", help="Accepts DD:MM:SS, DDdMMmSSs, or Decimal Degrees")
 t0_input = st.sidebar.text_input("Trigger Time (T0, UTC)", value="2022-10-09T13:16:59.000")
+
+# Run the inputs through our universal parser immediately
+ra_decimal_str, dec_decimal_str = parse_universal_coords(ra_input, dec_input)
 
 st.sidebar.markdown("---")
 st.sidebar.title("Observer Location")
+lat_input = st.sidebar.number_input("Latitude (Decimal Degrees)", value=19.1334, format="%.4f")
+lon_input = st.sidebar.number_input("Longitude (Decimal Degrees)", value=72.9133, format="%.4f")
+elev_input = st.sidebar.number_input("Elevation (Meters)", value=50.0)
+utc_offset = st.sidebar.number_input("UTC Offset (Hours)", value=5.5)
+
+st.sidebar.markdown("---")
+st.sidebar.title("Expected Magnitude Predictor")
+future_time_days = st.sidebar.slider("Predict Mag at T+ (Days)", 0.1, 30.0, 1.0)
 # Defaulting to Mumbai coordinates for the lab baseline
 lat_input = st.sidebar.number_input("Latitude (deg)", value=19.1334, format="%.4f")
 lon_input = st.sidebar.number_input("Longitude (deg)", value=72.9133, format="%.4f")
@@ -115,7 +148,7 @@ if st.button("Initialize Automated Pipeline", type="primary"):
     with col3:
         # 5B. Reference Image
         try:
-            image_url = cached_image_fetch(ra_input, dec_input)
+            image_url = cached_image_fetch(ra_decimal_str, dec_decimal_str)
             if image_url:
                 st.image(image_url, caption=f"Pan-STARRS (100px)", use_container_width=True)
             else:
@@ -165,7 +198,7 @@ if st.button("Initialize Automated Pipeline", type="primary"):
     with col4:
         st.subheader("Target Visibility")
         try:
-            vis_fig = calculate_visibility_plot(ra_input, dec_input, lat_input, lon_input, elev_input, utc_offset, t0_input)
+            vis_fig = calculate_visibility_plot(ra_decimal_str, dec_decimal_str, lat_input, lon_input, elev_input, utc_offset, t0_input)
             st.plotly_chart(vis_fig, use_container_width=True)
         except Exception as e:
             st.error(f"Visibility plotting failed: Check Coordinate formats. {e}")
