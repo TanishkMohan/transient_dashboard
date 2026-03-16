@@ -2,60 +2,58 @@ import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
 
+# --- IN dashboard_plotter.py ---
+import plotly.graph_objects as go
+import numpy as np
+
 def plot_interactive_lightcurve(df: pd.DataFrame, fit_results: dict):
-    """
-    Generates a rigorous, interactive log-linear lightcurve plot using Plotly.
-    """
     fig = go.Figure()
 
-    # Standard color mapping for common optical/NIR filters
-    filter_colors = {
-        'U': 'purple', 'B': 'blue', 'G': 'cyan', 'V': 'green',
-        'R': 'red', 'I': 'orange', 'Z': 'darkred', 
-        'Y': 'brown', 'J': 'olive', 'H': 'darkgreen', 'K': 'black',
-        'X-RAY': 'magenta', 'WHITE': 'gray'
+    # Exhaustive dictionary for all optical, UV, and IR filters
+    optical_colors = {
+        'U': '#8A2BE2', 'B': '#0000FF', 'V': '#00FF00', 'R': '#FF0000', 'I': '#8B0000',
+        'G': '#00CED1', 'Z': '#800000', 'Y': '#DAA520', 'J': '#B8860B', 'H': '#D2691E', 'K': '#A0522D',
+        'WHITE': '#808080', 'CLEAR': '#A9A9A9', 'L': '#FF8C00',
+        # Swift UVOT
+        'UVW1': '#9370DB', 'UVM2': '#483D8B', 'UVW2': '#4B0082',
+        # SVOM / VT
+        'VT_B': '#1E90FF', 'VT_R': '#DC143C'
     }
 
-    # 1. Plot the actual data points
-    unique_filters = df['filter'].unique()
-    
+    # Filter out X-Ray and Gamma explicitly
+    df_optical = df[~df['filter'].str.contains('X|GAMMA|RADIO', na=False, case=False)]
+    unique_filters = df_optical['filter'].unique()
+
     for f in unique_filters:
-        df_f = df[df['filter'] == f]
-        
-        # Split detections and upper limits
+        df_f = df_optical[df_optical['filter'] == f]
         detections = df_f[~df_f['is_upper_limit']]
         limits = df_f[df_f['is_upper_limit']]
         
-        color = filter_colors.get(f, 'black') # Default to black if unknown filter
+        # Assign color, default to black if weird filter
+        color = optical_colors.get(f, '#000000') 
 
-        # Plot Detections (Circles with Error Bars)
         if not detections.empty:
             fig.add_trace(go.Scatter(
-                x=detections['delta_t_days'],
-                y=detections['magnitude'],
+                x=detections['delta_t_days'], y=detections['magnitude'],
                 mode='markers',
-                marker=dict(symbol='circle', color=color, size=8),
-                error_y=dict(
-                    type='data',
-                    array=detections['error'],
-                    visible=True,
-                    color=color,
-                    thickness=1.5
-                ),
-                name=f"{f} band",
-                hovertemplate="<b>%{x:.3f} days</b><br>Mag: %{y:.2f} ± %{customdata:.2f}<extra></extra>",
-                customdata=detections['error']
+                marker=dict(symbol='circle', color=color, size=9, line=dict(color='black', width=1)),
+                error_y=dict(type='data', array=detections['error'], visible=True, color=color, thickness=1.5),
+                name=f"{f} Band", # This explicitly creates the legend label
+                showlegend=True,
+                hovertemplate="<b>%{x:.4f} d</b><br>Mag: %{y:.2f} ± %{customdata:.2f}<br>GCN: %{text}<extra></extra>",
+                customdata=detections['error'],
+                text=detections['gcn_number']
             ))
             
-        # Plot Upper Limits (Downward Triangles, no error bars)
         if not limits.empty:
             fig.add_trace(go.Scatter(
-                x=limits['delta_t_days'],
-                y=limits['magnitude'],
+                x=limits['delta_t_days'], y=limits['magnitude'],
                 mode='markers',
-                marker=dict(symbol='triangle-down', color=color, size=10, opacity=0.6),
-                name=f"{f} band (Limit)",
-                hovertemplate="<b>%{x:.3f} days</b><br>Mag: >%{y:.2f}<extra></extra>"
+                marker=dict(symbol='triangle-down', color=color, size=11, opacity=0.7),
+                name=f"{f} Limit",
+                showlegend=True,
+                hovertemplate="<b>%{x:.4f} d</b><br>Mag: >%{y:.2f}<br>GCN: %{text}<extra></extra>",
+                text=limits['gcn_number']
             ))
 
     # 2. Plot the Fitted Power Law Line
@@ -97,24 +95,13 @@ def plot_interactive_lightcurve(df: pd.DataFrame, fit_results: dict):
 
     # 3. Format the Layout (Log X, Reversed Linear Y)
     fig.update_layout(
-        title="<b>Transient Lightcurve</b>",
-        xaxis=dict(
-            title="Time after trigger (Days)",
-            type="log", # This gives you the log-scale X axis
-            gridcolor='lightgray',
-            exponentformat='power'
-        ),
-        yaxis=dict(
-            title="Apparent Magnitude",
-            autorange="reversed", # CRITICAL: Brighter (lower numbers) at the top
-            gridcolor='lightgray'
-        ),
-        plot_bgcolor='white',
-        hovermode="closest",
-        legend=dict(x=0.02, y=0.02, bgcolor='rgba(255,255,255,0.8)'),
-        margin=dict(l=60, r=40, t=60, b=60)
-    )
-
-    # In a pure python script you would call fig.show(), 
-    # but for Streamlit we will return the figure object.
+            title="<b>Optical / NIR / UV Lightcurve</b>",
+            xaxis=dict(title="Time since trigger (Days)", type="log", gridcolor='#E0E0E0', exponentformat='power'),
+            yaxis=dict(title="Apparent Magnitude", autorange="reversed", gridcolor='#E0E0E0'),
+            plot_bgcolor='white',
+            hovermode="closest",
+            # Force a clear, opaque legend box in the top right
+            legend=dict(x=0.99, y=0.99, xanchor='right', yanchor='top', bgcolor='rgba(255,255,255,0.9)', bordercolor='black', borderwidth=1),
+            margin=dict(l=60, r=40, t=60, b=60)
+        )
     return fig
