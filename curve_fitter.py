@@ -1,6 +1,6 @@
 import numpy as np
 import pandas as pd
-from scipy.optimize import curve_fit
+from scipy.optimize import curve_fit, OptimizeWarning
 import warnings
 
 # Suppress covariance warnings for cleaner output during testing
