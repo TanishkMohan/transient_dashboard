@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import json
+from gcn_fetcher import fetch_gcns_by_target
 
 # Import our custom modules (ensure these files are in the same directory)
 from gcn_parser import parse_gcn_circular
@@ -60,14 +61,39 @@ future_time_days = st.sidebar.slider("Predict Mag at T+ (Days)", 0.1, 30.0, 1.0)
 # --- 4. Main Interface ---
 st.title(f"☄️ Transient Analysis Dashboard: {target_name}")
 
-# Raw Data Input Area
-st.subheader("Raw GCN Data Ingestion")
-raw_gcn_text = st.text_area("Paste GCN Circular text here...", height=150)
-
-if st.button("Initialize Analysis Pipeline", type="primary"):
-    if not raw_gcn_text.strip():
-        st.error("Please paste GCN text to begin analysis.")
+if st.button("Initialize Automated Pipeline", type="primary"):
+    if not target_name.strip():
+        st.error("Please enter a Target Name in the sidebar (e.g., GRB 221009A).")
         st.stop()
+        
+    # --- 5. Execution & Error Handling Pipeline ---
+    
+    # 5A. Auto-Fetch GCNs
+    with st.spinner(f"📡 Pinging NASA GCN Archive for {target_name}..."):
+        try:
+            raw_gcn_text = fetch_gcns_by_target(target_name)
+            if not raw_gcn_text:
+                st.error(f"No circulars found for '{target_name}'. Check spelling or formatting.")
+                st.stop()
+            st.success("GCNs acquired successfully.")
+        except Exception as e:
+            st.error(str(e))
+            st.stop()
+            
+    # 5B. LLM Parsing
+    with st.spinner("🧠 Gemini LLM extracting observation tables and physics parameters..."):
+        try:
+            extracted_json_str = cached_llm_parse(raw_gcn_text)
+            extracted_data = json.loads(extracted_json_str)
+            z_val = extracted_data.get("redshift")
+            ep_val = extracted_data.get("ep_obs_kev")
+            fluence_val = extracted_data.get("fluence_erg_cm2")
+        except Exception as e:
+            st.error(f"LLM Parsing Failed. The GCN text might be too complex or token limit reached. Error: {e}")
+            st.stop()
+            
+    # Layout: Top Row for Stats and Image
+    # ... (The rest of your app.py code starting from col1, col2, col3 = st.columns([1, 1, 1]) remains exactly the same!)
         
     # --- 5. Execution & Error Handling Pipeline ---
     
