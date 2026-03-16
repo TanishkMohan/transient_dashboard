@@ -6,7 +6,7 @@ from astropy.coordinates import SkyCoord, EarthLocation, AltAz, get_body
 import astropy.units as u
 
 def calculate_visibility_plot(ra_str: str, dec_str: str, 
-                              target_date: datetime.date, # NEW: Explicit date
+                              target_date: datetime.date, 
                               lat: float, lon: float, elevation: float, 
                               utc_offset_hours: float):
     
